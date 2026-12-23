@@ -624,9 +624,13 @@
     <!-- MODAL DAY SHIFT -->
     <div id="dayModal" class="fixed inset-0 bg-slate-950/70 backdrop-blur-md z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4 transition-opacity">
         <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-4 border border-slate-200 dark:border-slate-800 shadow-2xl">
-            <div class="flex justify-between items-center pb-2 border-b border-slate-100 dark:border-slate-800">
+            <div class="flex justify-between items-center gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
                 <h3 id="modalDateTitle" class="text-lg font-extrabold text-blue-600 dark:text-blue-400">06.08.2026</h3>
-                <button onclick="closeDayModal()" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-white flex items-center justify-center">
+                <div id="modalTimePresets" role="group" aria-label="Время смены" class="flex flex-1 flex-wrap justify-center gap-1">
+                    <button type="button" data-start="12:00" data-end="00:00" aria-pressed="false" onclick="toggleTimePreset(this)" class="h-9 px-1 rounded-lg text-[11px] font-bold whitespace-nowrap border transition active:scale-95">12:00–00:00</button>
+                    <button type="button" data-start="14:00" data-end="02:00" aria-pressed="false" onclick="toggleTimePreset(this)" class="h-9 px-1 rounded-lg text-[11px] font-bold whitespace-nowrap border transition active:scale-95">14:00–02:00</button>
+                </div>
+                <button onclick="closeDayModal()" class="shrink-0 w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-white flex items-center justify-center">
                     <i class="fa-solid fa-xmark"></i>
                 </button>
             </div>
@@ -642,7 +646,7 @@
                     <button onclick="adjustHours(-1)" class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-xl active:scale-95 flex items-center justify-center border border-slate-200 dark:border-slate-700">
                         <i class="fa-solid fa-minus"></i>
                     </button>
-                    <input type="number" id="modalHoursInput" value="12" class="w-24 text-center font-black text-3xl text-slate-900 dark:text-white border-b-2 border-blue-500 focus:outline-none bg-transparent">
+                    <input type="number" id="modalHoursInput" value="12" oninput="clearTimesIfHoursDiffer()" class="w-24 text-center font-black text-3xl text-slate-900 dark:text-white border-b-2 border-blue-500 focus:outline-none bg-transparent">
                     <button onclick="adjustHours(1)" class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-xl active:scale-95 flex items-center justify-center border border-slate-200 dark:border-slate-700">
                         <i class="fa-solid fa-plus"></i>
                     </button>
@@ -999,10 +1003,10 @@
                         <span class="text-[10px] font-semibold opacity-80">${day}</span>
                         ${shift && shift.hasTaxi ? '<i class="fa-solid fa-taxi text-[8px] text-amber-300"></i>' : ''}
                     </div>
-                    <div class="font-extrabold text-sm mb-0.5">
+                    <div class="font-extrabold text-sm ${shift && shift.startTime && shift.endTime ? 'leading-none' : 'mb-0.5'}">
                         ${shift && shift.hours > 0 ? shift.hours : '-'}
                     </div>
-                    ${shift && shift.startTime && shift.endTime ? '<div class="text-[8px] font-semibold leading-none opacity-90">' + shift.startTime + '–' + shift.endTime + '</div>' : ''}
+                    ${shift && shift.startTime && shift.endTime ? '<div class="text-[8px] font-semibold leading-none whitespace-nowrap opacity-90">' + shift.startTime.replace(':00', '') + '–' + shift.endTime.replace(':00', '') + '</div>' : ''}
                 `;
 
                 dayCell.innerHTML = innerHTML;
@@ -1076,6 +1080,7 @@
             const summary = document.getElementById('modalTimeSummary');
             const hoursInput = document.getElementById('modalHoursInput');
             if (!summary || !hoursInput) return;
+            renderTimePresets(start, end);
             if (start && end) {
                 const minutes = getShiftMinutes(start, end);
                 hoursInput.value = Math.round(minutes / 60 * 100) / 100;
@@ -1084,15 +1089,50 @@
             } else summary.classList.add('hidden');
         }
 
+        const presetOnClasses = ['bg-blue-600', 'text-white', 'border-blue-600'];
+        const presetOffClasses = ['bg-slate-100', 'dark:bg-slate-800', 'text-slate-600', 'dark:text-slate-300', 'border-slate-200', 'dark:border-slate-700'];
+
+        function renderTimePresets(start, end) {
+            document.querySelectorAll('#modalTimePresets button').forEach(button => {
+                const active = button.dataset.start === start && button.dataset.end === end;
+                button.setAttribute('aria-pressed', String(active));
+                presetOnClasses.forEach(name => button.classList.toggle(name, active));
+                presetOffClasses.forEach(name => button.classList.toggle(name, !active));
+            });
+        }
+
+        // Повторное нажатие на выбранное время снимает выбор.
+        function toggleTimePreset(button) {
+            const active = button.getAttribute('aria-pressed') === 'true';
+            document.getElementById('modalStartTime').value = active ? '' : button.dataset.start;
+            document.getElementById('modalEndTime').value = active ? '' : button.dataset.end;
+            updateHoursFromTimes();
+        }
+
+        // Если часы изменены вручную и не совпадают со временем смены, время сбрасывается,
+        // иначе при сохранении оно перезаписало бы введённые часы.
+        function clearTimesIfHoursDiffer() {
+            const startInput = document.getElementById('modalStartTime');
+            const endInput = document.getElementById('modalEndTime');
+            if (!startInput.value || !endInput.value) return;
+            const timeHours = Math.round(getShiftMinutes(startInput.value, endInput.value) / 60 * 100) / 100;
+            if (parseFloat(document.getElementById('modalHoursInput').value) === timeHours) return;
+            startInput.value = '';
+            endInput.value = '';
+            updateHoursFromTimes();
+        }
+
         function adjustHours(delta) {
             const input = document.getElementById('modalHoursInput');
             let val = parseInt(input.value) || 0;
             val = Math.max(0, val + delta);
             input.value = val;
+            clearTimesIfHoursDiffer();
         }
 
         function setHours(hrs) {
             document.getElementById('modalHoursInput').value = hrs;
+            clearTimesIfHoursDiffer();
         }
 
         function saveShiftData() {
