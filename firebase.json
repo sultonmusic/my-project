@@ -8,17 +8,17 @@
     "ignore": [
       "firebase.json",
       "firestore.rules",
-      "**/.*",
+      "**/.*", "**/.*/**",
       "**/node_modules/**",
       "Using project tyuzarplata (TyuZarplata)/**"
     ]
   }, {
     "site": "tyuzarplata-admin",
     "public": "admin",
-    "ignore": ["firebase.json", "**/.*", "**/node_modules/**"]
+    "ignore": ["firebase.json", "**/.*", "**/.*/**", "**/node_modules/**"]
   }, {
     "site": "tyuzarplata-product",
     "public": "product",
-    "ignore": ["firebase.json", "**/.*", "**/node_modules/**"]
+    "ignore": ["firebase.json", "**/.*", "**/.*/**", "**/node_modules/**"]
   }]
 }
